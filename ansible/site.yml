@@ -1,0 +1,29 @@
+---
+- name: Bootstrap Debian containers
+  hosts: containers
+  gather_facts: false
+
+  tasks:
+    - name: Wait for SSH
+      ansible.builtin.wait_for:
+        host: "{{ ansible_host }}"
+        port: 22
+        timeout: 300
+      delegate_to: localhost
+
+    - name: Install Python if missing
+      ansible.builtin.raw: |
+        if ! command -v python3 >/dev/null 2>&1; then
+          apt-get update && apt-get install -y python3 && echo python-installed
+        fi
+      register: python_bootstrap
+      changed_when: "'python-installed' in python_bootstrap.stdout"
+      retries: 5
+      delay: 10
+      until: python_bootstrap is succeeded
+
+    - name: Install base packages
+      ansible.builtin.apt:
+        name: ca-certificates
+        state: present
+        update_cache: true
